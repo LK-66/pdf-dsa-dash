@@ -228,11 +228,22 @@ canvas.drawc{position:absolute;inset:0;z-index:3;pointer-events:none}
 .sc-sel option{color:#000}
 .sc-stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;overflow:hidden}
 .sc-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.sc-guide{position:absolute;inset:7% 6%;border:2px dashed rgba(255,255,255,.55);border-radius:16px;pointer-events:none}
+.sc-vbox{position:absolute;overflow:hidden;pointer-events:none}
+.sc-frame{position:absolute;border:2px dashed #fff;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);touch-action:none;cursor:move;pointer-events:auto}
+.sc-frame i,.sc-crop i{position:absolute;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid var(--green);touch-action:none}
+.sc-frame i[data-h=n],.sc-frame i[data-h=s],.sc-crop i[data-h=n],.sc-crop i[data-h=s]{left:calc(50% - 22px);width:44px;height:18px;border-radius:9px;cursor:ns-resize}
+.sc-frame i[data-h=e],.sc-frame i[data-h=w],.sc-crop i[data-h=e],.sc-crop i[data-h=w]{top:calc(50% - 22px);width:18px;height:44px;border-radius:9px;cursor:ew-resize}
+.sc-frame i[data-h=n],.sc-crop i[data-h=n]{top:-10px}.sc-frame i[data-h=s],.sc-crop i[data-h=s]{bottom:-10px}
+.sc-frame i[data-h=w],.sc-crop i[data-h=w]{left:-10px}.sc-frame i[data-h=e],.sc-crop i[data-h=e]{right:-10px}
+.sc-frame i[data-h=nw]{left:-15px;top:-15px;cursor:nwse-resize}.sc-frame i[data-h=ne]{right:-15px;top:-15px;cursor:nesw-resize}
+.sc-frame i[data-h=sw]{left:-15px;bottom:-15px;cursor:nesw-resize}.sc-frame i[data-h=se]{right:-15px;bottom:-15px;cursor:nwse-resize}
+.sc-presets{flex-basis:100%;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.sc-presets button{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;min-height:40px}
+.sc-presets button.on{background:#fff;color:var(--ink);border-color:#fff}
+.sc-presets .sep{width:1px;background:rgba(255,255,255,.25);margin:4px 4px}
 .sc-photo{position:relative}
 .sc-photo img{width:100%;height:100%;display:block;border-radius:4px}
 .sc-crop{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none;cursor:move}
-.sc-crop i{position:absolute;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid var(--green);touch-action:none}
 .sc-crop i[data-h=nw]{left:-15px;top:-15px;cursor:nwse-resize}.sc-crop i[data-h=ne]{right:-15px;top:-15px;cursor:nesw-resize}
 .sc-crop i[data-h=sw]{left:-15px;bottom:-15px;cursor:nesw-resize}.sc-crop i[data-h=se]{right:-15px;bottom:-15px;cursor:nwse-resize}
 .sc-lines{position:absolute;inset:0;touch-action:none}
@@ -575,10 +586,10 @@ canvas.drawc{position:absolute;inset:0;z-index:3;pointer-events:none}
   </div>
   <div class="sc-stage" id="scStage">
     <video id="camVideo" autoplay playsinline muted></video>
-    <div class="sc-guide" id="scGuide" hidden></div>
+    <div class="sc-vbox" id="scGuide" hidden><div class="sc-frame" id="scFrame" title="Trascina i bordi per scegliere la zona da catturare"><i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i></div></div>
     <div class="sc-photo" id="scPhoto" hidden>
       <img id="camImg" alt="Foto scattata">
-      <div class="sc-crop" id="scCrop" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+      <div class="sc-crop" id="scCrop" hidden><i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i></div>
       <div class="sc-lines" id="scLines" hidden></div>
     </div>
     <div class="sc-start" id="scStart" hidden>
@@ -617,6 +628,11 @@ canvas.drawc{position:absolute;inset:0;z-index:3;pointer-events:none}
     <div class="sc-proc" id="camProc" hidden><div class="spin"></div><span id="camProcTxt"></span></div>
   </div>
   <div class="sc-bar" id="scBarLive">
+    <div class="sc-presets" id="scPresets" role="group" aria-label="Zona da catturare">
+      <button data-p="pagina">Pagina</button><button data-p="meta">Metà</button><button data-p="paragrafo">Paragrafo</button><button data-p="riga">Riga</button>
+      <span class="sep"></span>
+      <button id="scCropAfter" title="Dopo lo scatto mostra il ritaglio prima di leggere">✂ Ritaglio dopo lo scatto</button>
+    </div>
     <label class="sc-ic sc-lbl" title="Usa una foto già salvata"><i data-i="image"></i><span>Da foto</span><input type="file" class="photoIn" accept="image/*"></label>
     <button class="shoot" id="camShoot" aria-label="Scatta"><i data-i="camera"></i></button>
     <button class="sc-ic sc-lbl" id="camSwitch" title="Cambia fotocamera"><i data-i="switch"></i><span>Gira</span></button>
@@ -1469,14 +1485,15 @@ async function runOCROnArea(n,a){
 /* ───────── scanner a tutto schermo: scatto → ritaglio → righe da scegliere ───────── */
 const TOUCH=/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const cam={stream:null,facing:'environment',canvas:null,cropCanvas:null,crop:{x:0,y:0,w:1,h:1},lines:[],sel:[],res:null,dest:'editor',stage:'live',deviceId:store.get('pdf-dsa-camdev',null),devs:null,curId:null,autoTried:false};
+const cam={stream:null,facing:'environment',canvas:null,cropCanvas:null,crop:{x:0,y:0,w:1,h:1},lines:[],sel:[],res:null,dest:'editor',stage:'live',deviceId:store.get('pdf-dsa-camdev',null),devs:null,curId:null,autoTried:false,
+  frame:store.get('pdf-dsa-camframe',{x:.06,y:.08,w:.88,h:.84}),cropAfter:store.get('pdf-dsa-cropafter',false)};
 const scEl={ov:$('#camOv'),video:$('#camVideo'),guide:$('#scGuide'),photo:$('#scPhoto'),img:$('#camImg'),crop:$('#scCrop'),lines:$('#scLines'),
   err:$('#camErr'),proc:$('#camProc'),procTxt:$('#camProcTxt'),title:$('#scTitle'),live:$('#scBarLive'),cropBar:$('#scBarCrop'),sel:$('#scBarSel')};
 function scStage(st){
   cam.stage=st;
   const live=st==='live';
   $('#scStart').hidden=st!=='start';$('#scAppleBox').hidden=st!=='apple';
-  scEl.video.hidden=!live||!cam.stream;scEl.guide.hidden=!live||!cam.stream;
+  scEl.video.hidden=!live||!cam.stream;scEl.guide.hidden=!live||!cam.stream;if(live)requestAnimationFrame(layoutFrame);
   scEl.photo.hidden=live||st==='start'||st==='apple';scEl.crop.hidden=st!=='crop';scEl.lines.hidden=st!=='select';
   scEl.live.hidden=!live;scEl.cropBar.hidden=st!=='crop';scEl.sel.hidden=st!=='select';
   scEl.proc.hidden=st!=='proc';if(!live)scEl.err.hidden=true;
@@ -1530,7 +1547,7 @@ async function startCam(){
 function camError(m){$('#camErrTxt').textContent=m+' Puoi scattare o scegliere una foto:';scEl.err.hidden=false;scEl.video.hidden=true;scEl.guide.hidden=true;$('#camShoot').disabled=true;$('#camSwitch').disabled=true}
 function stopCam(){if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}}
 function closeCam(){stopCam();scEl.ov.hidden=true;document.body.style.overflow=''}
-function grabFrame(){const v=scEl.video;if(!v.videoWidth)return null;let w=v.videoWidth,h=v.videoHeight;const k=Math.min(1,2400/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);return c}
+function grabFrame(){const v=scEl.video;if(!v.videoWidth)return null;let w=v.videoWidth,h=v.videoHeight;const k=Math.min(1,4096/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);return c}
 function camMsg(m,err){const e=$('#camMsg');e.textContent=m||'';e.classList.toggle('err',!!err)}
 
 // mostra un'immagine adattata allo spazio disponibile (crop e righe usano coordinate in %)
@@ -1549,14 +1566,14 @@ async function setPhoto(canvas){
   scStage('crop');await showImage(canvas);drawCrop();
 }
 function drawCrop(){const c=cam.crop;Object.assign(scEl.crop.style,{left:c.x*100+'%',top:c.y*100+'%',width:c.w*100+'%',height:c.h*100+'%'})}
-// trascina gli angoli o sposta il riquadro
-(()=>{
+// riquadro trascinabile (angoli, lati, centro): usato per la zona di cattura dal vivo e per il ritaglio
+function boxDrag(el,area,get,set,done){
   let drag=null;
-  scEl.crop.addEventListener('pointerdown',e=>{
-    e.preventDefault();scEl.crop.setPointerCapture(e.pointerId);
-    drag={h:e.target.dataset.h||'move',x:e.clientX,y:e.clientY,c:{...cam.crop},r:scEl.photo.getBoundingClientRect()};
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault();el.setPointerCapture(e.pointerId);
+    drag={h:e.target.dataset.h||'move',x:e.clientX,y:e.clientY,c:{...get()},r:area().getBoundingClientRect()};
   });
-  scEl.crop.addEventListener('pointermove',e=>{
+  el.addEventListener('pointermove',e=>{
     if(!drag)return;const dx=(e.clientX-drag.x)/drag.r.width,dy=(e.clientY-drag.y)/drag.r.height,o=drag.c,M=.08;let{x,y,w,h}=o;
     if(drag.h==='move'){x=Math.min(1-w,Math.max(0,o.x+dx));y=Math.min(1-h,Math.max(0,o.y+dy))}
     else{
@@ -1565,10 +1582,34 @@ function drawCrop(){const c=cam.crop;Object.assign(scEl.crop.style,{left:c.x*100
       if(drag.h.includes('n')){y=Math.min(o.y+o.h-M,Math.max(0,o.y+dy));h=o.y+o.h-y}
       if(drag.h.includes('s')){h=Math.min(1-o.y,Math.max(M,o.h+dy))}
     }
-    cam.crop={x,y,w,h};drawCrop();
+    set({x,y,w,h});
   });
-  const end=()=>drag=null;scEl.crop.addEventListener('pointerup',end);scEl.crop.addEventListener('pointercancel',end);
-})();
+  const end=()=>{if(drag&&done)done();drag=null};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+}
+boxDrag(scEl.crop,()=>scEl.photo,()=>cam.crop,c=>{cam.crop=c;drawCrop()});
+
+/* zona di cattura dal vivo: il riquadro sta esattamente sopra l'immagine del video e lo scatto prende solo quella parte */
+const scFrame=$('#scFrame');
+const FRAME_PRESETS={pagina:{x:.03,y:.03,w:.94,h:.94},meta:{x:.04,y:.06,w:.92,h:.46},paragrafo:{x:.05,y:.32,w:.9,h:.3},riga:{x:.05,y:.43,w:.9,h:.13}};
+function layoutFrame(){
+  const v=scEl.video,g=scEl.guide;if(!v.videoWidth||g.hidden)return;
+  const W=v.clientWidth,H=v.clientHeight,k=Math.min(W/v.videoWidth,H/v.videoHeight),dw=v.videoWidth*k,dh=v.videoHeight*k;
+  Object.assign(g.style,{left:v.offsetLeft+(W-dw)/2+'px',top:v.offsetTop+(H-dh)/2+'px',width:dw+'px',height:dh+'px'});
+  drawFrame();
+}
+function drawFrame(){
+  const f=cam.frame;Object.assign(scFrame.style,{left:f.x*100+'%',top:f.y*100+'%',width:f.w*100+'%',height:f.h*100+'%'});
+  $$('#scPresets [data-p]').forEach(b=>{const p=FRAME_PRESETS[b.dataset.p];b.classList.toggle('on',['x','y','w','h'].every(k=>Math.abs(p[k]-f[k])<.005))});
+}
+boxDrag(scFrame,()=>scEl.guide,()=>cam.frame,f=>{cam.frame=f;drawFrame()},()=>store.set('pdf-dsa-camframe',cam.frame));
+$$('#scPresets [data-p]').forEach(b=>b.onclick=()=>{cam.frame={...FRAME_PRESETS[b.dataset.p]};store.set('pdf-dsa-camframe',cam.frame);drawFrame()});
+function drawCropAfter(){$('#scCropAfter').classList.toggle('on',cam.cropAfter);$('#scCropAfter').setAttribute('aria-pressed',cam.cropAfter)}
+$('#scCropAfter').onclick=()=>{cam.cropAfter=!cam.cropAfter;store.set('pdf-dsa-cropafter',cam.cropAfter);drawCropAfter();toast(cam.cropAfter?'Dopo lo scatto potrai rifinire il ritaglio':'Lo scatto legge subito la zona scelta')};
+drawCropAfter();
+scEl.video.addEventListener('loadedmetadata',()=>requestAnimationFrame(layoutFrame));
+scEl.video.addEventListener('resize',layoutFrame);
+window.addEventListener('resize',()=>{if(!scEl.ov.hidden)layoutFrame()});
+
 function rotatePhoto(){
   const s=cam.canvas,c=document.createElement('canvas');c.width=s.height;c.height=s.width;const x=c.getContext('2d');
   x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);setPhoto(c);
@@ -1618,7 +1659,11 @@ $('#camSwitch').onclick=()=>{
   else{cam.deviceId=null;cam.facing=cam.facing==='environment'?'user':'environment'}
   startCam();
 };
-$('#camShoot').onclick=()=>{const f=grabFrame();if(f)setPhoto(f);else toast('Fotocamera non ancora pronta')};
+$('#camShoot').onclick=async()=>{
+  const f=grabFrame();if(!f){toast('Fotocamera non ancora pronta');return}
+  if(cam.cropAfter){await setPhoto(f);cam.crop={...cam.frame};drawCrop();return}  // ritaglio da rifinire, partendo dalla zona scelta
+  stopCam();cam.canvas=f;cam.crop={...cam.frame};scStage('proc');readCrop();       // legge subito la zona scelta («‹ Ritaglio» per correggerla)
+};
 $$('.photoIn').forEach(inp=>inp.onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{setPhoto(await toCanvas(await loadPhoto(f)))}catch(err){toast('⚠️ '+err.message)}});
 $('#scRotate').onclick=rotatePhoto;
