@@ -397,6 +397,7 @@ canvas.drawc{position:absolute;inset:0;z-index:3;pointer-events:none}
         <button data-m="paste"><i data-i="copy"></i> Incolla testo copiato</button>
         <button data-m="xai"><i data-i="spark"></i> Estrai con IA (ChatGPT, Claude, Copilot)</button>
         <button data-m="ocr"><i data-i="scan"></i> Foto con OCR dell'app (scelta delle righe)</button>
+        <button data-m="qcrop" id="mQcrop"><i data-i="fit"></i> <span>Ritaglio dopo lo scatto: Sì</span></button>
         <button data-m="setup"><i data-i="settings"></i> Crea o controlla il comando «Testo DSA»</button>
       </div>
     </div>
@@ -637,6 +638,14 @@ canvas.drawc{position:absolute;inset:0;z-index:3;pointer-events:none}
     <button class="shoot" id="camShoot" aria-label="Scatta"><i data-i="camera"></i></button>
     <button class="sc-ic sc-lbl" id="camSwitch" title="Cambia fotocamera"><i data-i="switch"></i><span>Gira</span></button>
     <select id="camPick" class="campick" title="Scegli la fotocamera, per esempio il visualizzatore della lavagna" hidden></select>
+  </div>
+  <div class="sc-bar" id="scBarQuick" hidden>
+    <div class="sc-presets" id="qkPresets" role="group" aria-label="Zona da leggere">
+      <button data-qp="pagina">Pagina</button><button data-qp="meta">Metà</button><button data-qp="paragrafo">Paragrafo</button><button data-qp="riga">Riga</button>
+    </div>
+    <label class="btn"><i data-i="camera"></i> Rifai<input type="file" class="quickIn" accept="image/*" capture="environment"></label>
+    <button class="btn" id="qkAll"><i data-i="fit"></i> Tutta la foto</button>
+    <button class="btn primary sc-go" id="qkRead"><i data-i="scan"></i> Leggi il testo</button>
   </div>
   <div class="sc-bar" id="scBarCrop" hidden>
     <button class="btn scRetry"><i data-i="camera"></i> Rifai</button>
@@ -1494,11 +1503,11 @@ function scStage(st){
   const live=st==='live';
   $('#scStart').hidden=st!=='start';$('#scAppleBox').hidden=st!=='apple';
   scEl.video.hidden=!live||!cam.stream;scEl.guide.hidden=!live||!cam.stream;if(live)requestAnimationFrame(layoutFrame);
-  scEl.photo.hidden=live||st==='start'||st==='apple';scEl.crop.hidden=st!=='crop';scEl.lines.hidden=st!=='select';
+  scEl.photo.hidden=live||st==='start'||st==='apple';scEl.crop.hidden=st!=='crop'&&st!=='qcrop';$('#scBarQuick').hidden=st!=='qcrop';scEl.lines.hidden=st!=='select';
   scEl.live.hidden=!live;scEl.cropBar.hidden=st!=='crop';scEl.sel.hidden=st!=='select';
   scEl.proc.hidden=st!=='proc';if(!live)scEl.err.hidden=true;
   $('#camOv .sc-sel').hidden=st==='apple';
-  scEl.title.textContent={start:'Scansiona testo',apple:'Testo da Apple (Fotocamera)',live:'Inquadra il testo',crop:'Scegli la parte da leggere',proc:'Riconoscimento…',select:'Tocca le righe da tenere'}[st]||'';
+  scEl.title.textContent={start:'Scansiona testo',apple:'Testo da Apple (Fotocamera)',live:'Inquadra il testo',crop:'Scegli la parte da leggere',qcrop:'Scegli la parte da leggere',proc:'Riconoscimento…',select:'Tocca le righe da tenere'}[st]||'';
 }
 function openCam(){
   scEl.ov.hidden=false;document.body.style.overflow='hidden';
@@ -2470,13 +2479,36 @@ function quickUi(st,msg){
   $('#quickOv').hidden=st==='off';$('#quickSpin').hidden=st!=='busy';$('#quickAct').hidden=st!=='fail';
   if(msg)$('#quickTxt').textContent=msg;
 }
-async function quickRead(file){
+/* ritaglio nel percorso rapido (iPad/iPhone): foto → zona da leggere → testo diretto nell'editor.
+   Spento dal menu ▾ («Ritaglio dopo lo scatto: No») il percorso torna come prima: foto intera letta subito. */
+let quickCrop=store.get('pdf-dsa-quickcrop',true);
+cam.qframe=store.get('pdf-dsa-qframe',{x:.06,y:.08,w:.88,h:.84});
+function drawQuickMenu(){const m=$('#mQcrop span');if(m)m.textContent='Ritaglio dopo lo scatto: '+(quickCrop?'Sì':'No')}
+function drawQPresets(){const f=cam.crop;$$('#qkPresets [data-qp]').forEach(b=>{const p=FRAME_PRESETS[b.dataset.qp];b.classList.toggle('on',['x','y','w','h'].every(k=>Math.abs(p[k]-f[k])<.005))})}
+async function quickPick(file){
   if(!file)return;
+  if(!quickCrop)return quickRead(file);
+  try{
+    const c=await toCanvas(await loadPhoto(file));
+    quickUi('off');openCam();stopCam();cam.canvas=c;cam.crop={...cam.qframe};
+    scStage('qcrop');await showImage(c);drawCrop();drawQPresets();
+  }catch(err){toast('⚠️ '+err.message)}
+}
+function quickCropRead(){
+  const s=cam.canvas,c=cam.crop;if(!s)return;
+  cam.qframe={...c};store.set('pdf-dsa-qframe',cam.qframe);
+  const px={x:Math.round(c.x*s.width),y:Math.round(c.y*s.height),w:Math.max(20,Math.round(c.w*s.width)),h:Math.max(20,Math.round(c.h*s.height))};
+  const cc=document.createElement('canvas');cc.width=px.w;cc.height=px.h;cc.getContext('2d').drawImage(s,px.x,px.y,px.w,px.h,0,0,px.w,px.h);
+  closeCam();quickRead(null,cc,s);
+}
+async function quickRead(file,canvas,full){
+  if(!file&&!canvas)return;
   quickUi('busy',worker?'Riconoscimento testo…':'Preparo il riconoscimento (solo la prima volta)…');
   try{
-    quickCanvas=await toCanvas(await loadPhoto(file));
-    $('#quickImg').src=quickCanvas.toDataURL('image/jpeg',.7);
-    const r=await ocrImage(quickCanvas,(p,n)=>$('#quickTxt').textContent=`Riconoscimento testo${n===2?' (2° tentativo, foto difficile)':''}… ${Math.round(p*100)}%`,{full:true});
+    const src=canvas||await toCanvas(await loadPhoto(file));
+    quickCanvas=full||src;                                    // «Scegli le righe a mano» riparte dalla foto intera
+    $('#quickImg').src=src.toDataURL('image/jpeg',.7);
+    const r=await ocrImage(src,(p,n)=>$('#quickTxt').textContent=`Riconoscimento testo${n===2?' (2° tentativo, foto difficile)':''}… ${Math.round(p*100)}%`,{full:true});
     if(!r.text||!r.text.trim()){quickUi('fail','Non ho trovato testo. Rifai la foto più vicina, con più luce e l’iPad parallelo al foglio.');return}
     edAppend(`<div class="sec">— Testo da foto —</div>${r.html}<br>`);updateDub();
     quickUi('off');setTimeout(()=>{editor.scrollTop=editor.scrollHeight},50);
@@ -2486,8 +2518,17 @@ async function quickRead(file){
     else toast('✓ Testo inserito'+(r.dubbi?` · ${r.dubbi} parol${r.dubbi===1?'a':'e'} da controllare (in arancione)`:''));
   }catch(err){console.error(err);quickUi('fail','⚠️ Errore nel riconoscimento: '+err.message)}
 }
-$('#quickCam').onchange=e=>{const f=e.target.files[0];e.target.value='';quickRead(f)};
-$$('.quickIn').forEach(i=>i.onchange=e=>{const f=e.target.files[0];e.target.value='';quickRead(f)});
+$('#quickCam').onchange=e=>{const f=e.target.files[0];e.target.value='';quickPick(f)};
+$$('.quickIn').forEach(i=>i.onchange=e=>{const f=e.target.files[0];e.target.value='';quickPick(f)});
+$('#qkRead').onclick=quickCropRead;
+$('#qkAll').onclick=()=>{cam.crop={x:0,y:0,w:1,h:1};drawCrop();drawQPresets();quickCropRead()};
+$$('#qkPresets [data-qp]').forEach(b=>b.onclick=()=>{cam.crop={...FRAME_PRESETS[b.dataset.qp]};drawCrop();drawQPresets()});
+scEl.crop.addEventListener('pointerup',()=>{if(cam.stage==='qcrop')drawQPresets()});
+drawQuickMenu();
+{const _mo=menu.onclick;menu.onclick=e=>{const b=e.target.closest('button');
+  if(b&&b.dataset.m==='qcrop'){menu.hidden=true;quickCrop=!quickCrop;store.set('pdf-dsa-quickcrop',quickCrop);drawQuickMenu();
+    toast(quickCrop?'Dopo lo scatto sceglierai la parte da leggere':'La foto intera viene letta subito');return}
+  _mo(e)}}
 $('#quickClose').onclick=()=>quickUi('off');
 $('#quickRows').onclick=()=>{quickUi('off');if(!quickCanvas)return;openCam();setPhoto(quickCanvas)};
 
