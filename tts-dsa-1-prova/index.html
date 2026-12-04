@@ -313,6 +313,7 @@ canvas.drawc{position:absolute;inset:0;z-index:3;pointer-events:none}
 .pdfbar{display:none}
 .v3 .pdfbar{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line);background:var(--paper)}
 .pdfname{font-family:var(--f-display);font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+.qk-box.ad-box{text-align:left;max-width:520px;align-items:stretch}.ad-box h3{margin:0 0 8px;font-size:20px}.ad-box ol{margin:0 0 14px;padding-left:22px;line-height:1.5;font-size:16px}.ad-box li{margin-bottom:8px}
 .pastebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff5cc;border:2px solid #f2c94c;border-radius:12px;padding:8px 10px;font-size:15px}
 .pastebar .btn.primary{min-height:44px;font-size:16px}
 .v3 #saveAnn,.v3 #savedList{display:none!important}
@@ -371,6 +372,18 @@ canvas.drawc{position:absolute;inset:0;z-index:3;pointer-events:none}
 <body class="v3">
 
 <input type="file" id="quickCam" accept="image/*" capture="environment" hidden>
+<div class="qk-ov" id="adOv" hidden><div class="qk-box ad-box">
+  <h3>Scansione documento Apple</h3>
+  <ol>
+    <li>Apri l'app <b>Fotocamera</b> e inquadra il foglio. Quando compare <b>«Scansiona documento»</b>, toccalo.</li>
+    <li>Sulla scansione <b>seleziona col dito il testo</b> che ti serve (tieni premuto su una parola e allarga la selezione), poi tocca <b>«Copia»</b>.</li>
+    <li>Torna qui: tocca <b>«Incolla nell'editor»</b>.</li>
+  </ol>
+  <div class="row">
+    <button class="btn primary" id="adPaste"><i data-i="copy"></i> Incolla nell'editor</button>
+    <button class="btn" id="adClose"><i data-i="x"></i> Chiudi</button>
+  </div>
+</div></div>
 <div class="qk-ov" id="quickOv" hidden><div class="qk-box">
   <img id="quickImg" alt="">
   <div class="spin" id="quickSpin"></div>
@@ -389,6 +402,7 @@ canvas.drawc{position:absolute;inset:0;z-index:3;pointer-events:none}
   <span class="badge" id="pgBadge">Nessun PDF</span>
   <div class="v3act">
     <button class="btn primary v3big" id="v3Scan"><i data-i="camera"></i><span>Scansiona testo</span></button>
+    <button class="btn v3big" id="v3AppleDoc" hidden title="Scansiona il foglio con la Fotocamera di Apple, copia il testo e incollalo qui"><i data-i="scan"></i><span>Scansione Apple</span></button>
     <div class="v3menu-wrap">
       <button class="btn icon v3big" id="v3More" aria-label="Altri modi di acquisire testo" aria-expanded="false"><i data-i="chevDown"></i></button>
       <div class="v3menu" id="v3Menu" hidden>
@@ -2468,6 +2482,20 @@ $('#pasteGo').onclick=async()=>{
   catch(e){$('#pasteBar').hidden=true;editor.focus();toast('Tieni premuto nell’editor e scegli «Incolla»')}
 };
 $('#pasteNo').onclick=()=>$('#pasteBar').hidden=true;
+/* PROVA · Scansione documento Apple: si scansiona e si copia nella Fotocamera, al ritorno l'app propone «Incolla nell'editor» */
+if(IS_IOS)$('#v3AppleDoc').hidden=false;
+function adShow(){store.set('pdf-dsa-appledoc',Date.now());$('#adOv').hidden=false}
+function adHide(){$('#adOv').hidden=true}
+$('#v3AppleDoc').onclick=adShow;
+$('#adClose').onclick=()=>{adHide();store.set('pdf-dsa-appledoc',0)};
+$('#adPaste').onclick=()=>{adHide();$('#pasteGo').click()};
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible')return;
+  const t=store.get('pdf-dsa-appledoc',0);if(!t||Date.now()-t>15*60*1000)return;
+  store.set('pdf-dsa-appledoc',0);adHide();
+  const b=$('#pasteBar');b.hidden=false;const g=$('#pasteGo');g.classList.remove('pulse');void g.offsetWidth;g.classList.add('pulse');b.scrollIntoView({block:'nearest'});
+  toast('Bentornato! Tocca «Incolla nell’editor»');
+});
 {const _a2e=appleToEditor;appleToEditor=function(raw){const ok=_a2e(raw);if(ok)store.set('pdf-dsa-shortcut-ok',true);return ok}}
 {const _lp=loadPdf;loadPdf=async f=>{pdfView.fitted=true;pdfView.sl=pdfView.st=0;openPdf();await _lp(f);$('#pdfName').textContent=S.fileName||'PDF';fitWidth();pdfView.sl=pdfView.st=0;if(window.__autoImport){window.__autoImport=false;if(S.pages.length&&await importAll())closePdf()}}}
 /* ───────── vs2 · app dalla schermata Home: fotocamera interna + OCR, testo diretto nell'editor ───────── */
