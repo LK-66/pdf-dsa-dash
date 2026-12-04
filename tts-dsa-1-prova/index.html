@@ -1735,9 +1735,11 @@ $('#applePaste').onclick=async()=>{
   }catch(e){ta.focus();toast('Tieni premuto nel riquadro e scegli «Incolla»')}
 };
 $('#appleClear').onclick=()=>{$('#appleTxt').value='';$('#appleTxt').focus()};
+// PROVA: separatore numerato «— Pagina 1 —», «— Pagina 2 —»… per il testo incollato da Apple
+function pagSec(){return `— Pagina ${[...editor.querySelectorAll('.sec')].filter(d=>/^— Pagina \d+ —$/.test(d.textContent.trim())).length+1} —`}
 var appleToEditor=function(raw){
   const t=tidy(cleanText(raw||''));if(!t.trim())return false;
-  edAppend(`<div class="sec">— Testo da fotocamera —</div>${paraHtml(t)}<br>`);
+  edAppend(`<div class="sec">${pagSec()}</div>${paraHtml(t)}<br>`);
   $('#appleTxt').value='';closeCam();$('#pasteBar').hidden=true;setStatus('Testo da fotocamera inserito nell’editor');toast('✓ Testo inserito nell’editor');
   setTimeout(()=>{editor.scrollTop=editor.scrollHeight},50);
   return true;
@@ -1745,7 +1747,7 @@ var appleToEditor=function(raw){
 $('#appleOk').onclick=()=>{
   const raw=$('#appleTxt').value.trim();if(!raw){toast('Il riquadro è vuoto: usa «Scansiona testo»');return}
   const t=tidy(cleanText(raw));
-  edAppend(`<div class="sec">— Testo da fotocamera —</div>${paraHtml(t)}<br>`);
+  edAppend(`<div class="sec">${pagSec()}</div>${paraHtml(t)}<br>`);
   $('#appleTxt').value='';setStatus('Testo da fotocamera aggiunto all’editor');closeCam();
 };
 $('#scBack').onclick=()=>{scStage('crop');showImage(cam.canvas).then(drawCrop)};
@@ -2484,18 +2486,22 @@ $('#pasteGo').onclick=async()=>{
 $('#pasteNo').onclick=()=>$('#pasteBar').hidden=true;
 /* PROVA · Scansione documento Apple: si scansiona e si copia nella Fotocamera, al ritorno l'app propone «Incolla nell'editor» */
 if(IS_IOS)$('#v3AppleDoc').hidden=false;
-function adShow(){store.set('pdf-dsa-appledoc',Date.now());$('#adOv').hidden=false}
+function adShow(){store.set('pdf-dsa-appledoc',Date.now());if(window.saveScanDraft)saveScanDraft();$('#adOv').hidden=false}
 function adHide(){$('#adOv').hidden=true}
 $('#v3AppleDoc').onclick=adShow;
 $('#adClose').onclick=()=>{adHide();store.set('pdf-dsa-appledoc',0)};
 $('#adPaste').onclick=()=>{adHide();$('#pasteGo').click()};
-document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState!=='visible')return;
+function adBack(){
   const t=store.get('pdf-dsa-appledoc',0);if(!t||Date.now()-t>15*60*1000)return;
   store.set('pdf-dsa-appledoc',0);adHide();
   const b=$('#pasteBar');b.hidden=false;const g=$('#pasteGo');g.classList.remove('pulse');void g.offsetWidth;g.classList.add('pulse');b.scrollIntoView({block:'nearest'});
   toast('Bentornato! Tocca «Incolla nell’editor»');
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){if(store.get('pdf-dsa-appledoc',0)&&window.saveScanDraft)saveScanDraft();return}  // uscita verso la Fotocamera: bozza aggiornata
+  adBack();
 });
+adBack();   // se Safari ha ricaricato la pagina al ritorno: il testo è già ripreso dalla bozza, ora si propone di incollare
 {const _a2e=appleToEditor;appleToEditor=function(raw){const ok=_a2e(raw);if(ok)store.set('pdf-dsa-shortcut-ok',true);return ok}}
 {const _lp=loadPdf;loadPdf=async f=>{pdfView.fitted=true;pdfView.sl=pdfView.st=0;openPdf();await _lp(f);$('#pdfName').textContent=S.fileName||'PDF';fitWidth();pdfView.sl=pdfView.st=0;if(window.__autoImport){window.__autoImport=false;if(S.pages.length&&await importAll())closePdf()}}}
 /* ───────── vs2 · app dalla schermata Home: fotocamera interna + OCR, testo diretto nell'editor ───────── */
